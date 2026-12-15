@@ -56,9 +56,24 @@ function __zek_greeting_redraw_off --on-event fish_preexec
     functions -e __zek_greeting_redraw __zek_greeting_redraw_off
 end
 
+# Separator after each command: exit status, duration, finish time (short, so it never wraps)
+function __zek_sep_record --on-event fish_postexec
+    set -l st $status
+    set -l mark (set_color green)'✔ 0'
+    test $st -ne 0; and set mark (set_color brred)"✘ $st"
+    set -l dur (printf '%.1fs' (math $CMD_DURATION / 1000))
+    test $CMD_DURATION -ge 60000; and set dur (math -s0 "floor($CMD_DURATION / 60000)")m(printf '%02d' (math -s0 "floor($CMD_DURATION / 1000) % 60"))s
+    set -g __zek_sep (set_color brblack)'────' $mark(set_color white) '·' $dur '·' (date +%T) (set_color brblack)'────'(set_color normal)
+    set -g __zek_sep_new 1
+end
+function __zek_sep_prompt --on-event fish_prompt
+    # a new prompt without a command (empty Enter): no stale line
+    set -q __zek_sep_new; and set -e __zek_sep_new; or set -e __zek_sep
+end
+
 function fish_prompt
     printf '\n%s' (set_color 002225)
-    printf %"$COLUMNS"s | tr " " "-"
+    printf "%s" "$__zek_sep"  # status line from __zek_sep_record (was full-width dashes)
     printf '\n%s' (set_color normal)
     printf '\n╺╾┬╼╸%s%s %s@%s %s%s%s%s%s%s%s%s%s%s\n  │\n  ╰╼╸\ue285 ' \
       (set_color -b black)(set_color cyan)\ue0b2(set_color normal) \
