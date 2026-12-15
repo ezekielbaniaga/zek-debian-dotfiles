@@ -3,14 +3,57 @@ if status is-interactive
 end
 
 function fish_greeting
-    echo \n
-	echo '     ┏━━━━━━━━━━━━━━━━━━━━┓'\t\uf306 Debian GNU/Linux: (set_color cyan; uname -onrm; set_color normal)
-	echo '     ┃ --= boy_deploy =-- ┃'\t\uf489 Fish Shell: (set_color cyan; fish --version; set_color normal)
-	echo '     ┗━━━━━━━━━━━━━━━━━━━━┛'\t\ueab0 Date: (set_color cyan; date; set_color normal)
-	echo '                           '\t\ue38b Uptime: (set_color cyan; uptime --pretty; set_color normal)
-	echo '                           '\t\uf4e3 Since: (set_color cyan; uptime --since; set_color normal)
-	echo '                           '\t\uf004 Favs: (set_color cyan) \uf31a \ue61e \ue6a9 \ue62b \ue6ae \ue76e \ue702  (set_color normal)
-    echo \n
+    set -l os (uname -onrm)
+    set -l fishv (fish --version)
+    set -l now (date)
+    set -l up (uptime --pretty)
+    set -l since (uptime --since)
+    set -l labels 'Debian GNU/Linux:' 'Fish Shell:' 'Date:' 'Uptime:' 'Since:'
+    set -l values $os $fishv $now $up $since
+    # widest info line (box column 32 + icon + label + value)
+    set -l need 0
+    for i in 1 2 3 4 5
+        set need (math max $need, (string length --visible -- "$labels[$i] $values[$i]"))
+    end
+    set -g __zek_greeted 1
+    if test $COLUMNS -ge (math 32 + 4 + $need)
+        # wide: box beside the info (unchanged)
+        echo \n
+        echo '     ┏━━━━━━━━━━━━━━━━━━━━┓'\t\uf306 Debian GNU/Linux: (set_color cyan; echo $os; set_color normal)
+        echo '     ┃ --= boy_deploy =-- ┃'\t\uf489 Fish Shell: (set_color cyan; echo $fishv; set_color normal)
+        echo '     ┗━━━━━━━━━━━━━━━━━━━━┛'\t\ueab0 Date: (set_color cyan; echo $now; set_color normal)
+        echo '                           '\t\ue38b Uptime: (set_color cyan; echo $up; set_color normal)
+        echo '                           '\t\uf4e3 Since: (set_color cyan; echo $since; set_color normal)
+        echo '                           '\t\uf004 Favs: (set_color cyan) \uf31a \ue61e \ue6a9 \ue62b \ue6ae \ue76e \ue702  (set_color normal)
+        echo \n
+    else
+        # narrow: box on top, info below; lines cut with … only if still too long
+        set -l icons \uf306 \uf489 \ueab0 \ue38b \uf4e3
+        echo \n
+        echo '     ┏━━━━━━━━━━━━━━━━━━━━┓'
+        echo '     ┃ --= boy_deploy =-- ┃'
+        echo '     ┗━━━━━━━━━━━━━━━━━━━━┛'
+        for i in 1 2 3 4 5
+            set -l pre "  $icons[$i] $labels[$i] "
+            set -l room (math max 1, $COLUMNS - 1 - (string length --visible -- $pre))
+            echo $pre(set_color cyan)(string shorten -m $room -- $values[$i])(set_color normal)
+        end
+        echo '  '\uf004 Favs: (set_color cyan) \uf31a \ue61e \ue6a9 \ue62b \ue6ae \ue76e \ue702  (set_color normal)
+        echo \n
+    end
+end
+
+# On resize, redraw the greeting at the new width, until the first command runs
+function __zek_greeting_redraw --on-variable COLUMNS
+    set -q __zek_greeted; or return
+    clear
+    fish_greeting
+    # fish redraws its prompt from (prompt height - 1) lines up: leave that room
+    printf '\n%.0s' (seq (math (count (fish_prompt)) - 1))
+    commandline -f repaint
+end
+function __zek_greeting_redraw_off --on-event fish_preexec
+    functions -e __zek_greeting_redraw __zek_greeting_redraw_off
 end
 
 function fish_prompt
