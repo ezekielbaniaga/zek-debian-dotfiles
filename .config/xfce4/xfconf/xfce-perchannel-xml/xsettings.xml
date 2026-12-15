@@ -24,7 +24,7 @@
     <property name="CanChangeAccels" type="empty"/>
     <property name="ColorPalette" type="empty"/>
     <property name="FontName" type="string" value="GohuFont uni14 Nerd Font 10.5"/>
-    <property name="MonospaceFontName" type="string" value="JetBrainsMonoNL Nerd Font Mono Thin 9"/>
+    <property name="MonospaceFontName" type="string" value="GohuFont uni14 Nerd Font 10.5"/>
     <property name="IconSizes" type="empty"/>
     <property name="KeyThemeName" type="empty"/>
     <property name="ToolbarStyle" type="empty"/>
