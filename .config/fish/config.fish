@@ -2,45 +2,157 @@ if status is-interactive
     # Commands to run in interactive sessions can go here
 end
 
+# fish_greeting: retro BIOS boot screen with an Energy Star-style logo (cyan), animated about 5 s.
+# A redraw (terminal resize) shows the finished screen at once.
+function __zek_g_at -a row col
+    printf '\e8'
+    test $row -gt 0; and printf '\e[%sB' $row
+    printf '\e[%sG%s' $col (string join '' -- $argv[3..])
+end
+function __zek_g_nap
+    test $__zek_g_fast = 1; or sleep $argv[1]
+end
 function fish_greeting
+    set -g __zek_g_fast 0
+    set -q __zek_greeted; and set __zek_g_fast 1
+    set -g __zek_greeted 1
+
     set -l os (uname -onrm)
     set -l fishv (fish --version)
     set -l now (date)
     set -l up (uptime --pretty)
     set -l since (uptime --since)
-    set -l labels 'Debian GNU/Linux:' 'Fish Shell:' 'Date:' 'Uptime:' 'Since:'
-    set -l values $os $fishv $now $up $since
-    # widest info line (box column 32 + icon + label + value)
-    set -l need 0
-    for i in 1 2 3 4 5
-        set need (math max $need, (string length --visible -- "$labels[$i] $values[$i]"))
+    set -l favs (string join ' '       )
+    set -l cpu (string replace -r '^[^:]*:\s*' '' -- (grep -m1 'model name' /proc/cpuinfo))
+    set -l memk (string match -r '\d+' -- (grep MemTotal /proc/meminfo))
+    set -l icons      
+    set -l labels 'Debian GNU/Linux' 'Fish Shell' 'Date' 'Uptime' 'Since' 'Favs'
+    set -l values $os $fishv $now $up $since $favs
+
+    set -l C (set_color cyan)
+    set -l B (set_color brcyan)
+    set -l W (set_color brwhite)
+    set -l D (set_color brblack)
+    set -l N (set_color normal)
+
+    set -l logo \
+        '                                        ▟▖' \
+        '                                       ▟█▙' \
+        '                 ▄▄▄▄▄▄▄▄▄▄▄       ▝▜███████▛▘' \
+        '            ▗▄▟██▀▀▀▀▀▀▀▀▀▀▀██▙▄▖     █████▌' \
+        '          ▄██▀▘               ▝▀▜█▄▖ ▐█▀▘▀█▙' \
+        '       ▗▟█▛▘                     ▝▀█▙▌     ▝' \
+        '      ▄█▛▘                          ▀▀' \
+        '    ▗▟█▘  ▄▄▖  ▗▄  ▗▄▖    ▄▄▖  ▗▄▖▄▄   ▄▄▄▄▖ ▗▄   ▄▖' \
+        '   ▗█▛ ▗▟▛▜█▛▐███████▘ ▗▟▛▜█▛▐▛██▛▀▛▗▟▛▀▜█▛████  ██▘' \
+        '  ▗█▛  ██▄█▀  ▐█▛ ▗█▌  ██▄█▀  ▗█▛   ██  ▟█▘ ▐█▌ ▐█▛' \
+        '  ██  ▐██▘ ▗▄ ██  ▟█▗▄▟██▘ ▗▄ ██▘  ▐█▙▄██▛ ▗██ ▄██▘' \
+        ' ▐█▘  ▝████▀ ▐█▘  ██▀▘▝████▀ ▐█▛   ▐█▛▘▟█▘ ▐██▀▜█▛' \
+        ' ▜▛                              ▄█▀  ▗█▛      ▟█▘' \
+        '                                ▟█▙▄▄▄█▛  ▗▄▄▄▟▛▘' \
+        ' ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━' \
+        '    E P A   P O L L U T I O N   P R E V E N T E R'
+    set -l lw 54
+    set -l h1 'boy_deploy Modular BIOS v4.51PG, An Energy Star Ally'
+    set -l h2 'Copyright (C) 1984-2026, zek Software, Inc.'
+    set -l p1 'boy_deploy Plug and Play BIOS Extension v1.0A'
+    set -l p2 'Copyright (C) 2026, zek Software, Inc.'
+    set -l id (date +%m/%d/%Y)'-ZEN-B450-BOYDEPLOY-00'
+    set -l pre
+    for i in 1 2 3 4 5 6
+        set pre[$i] "  $icons[$i] "(string pad -r -c . -w 21 -- "$labels[$i] ")' '
     end
-    set -g __zek_greeted 1
-    if test $COLUMNS -ge (math 32 + 4 + $need)
-        # wide: box beside the info (unchanged)
-        echo \n
-        echo '     ┏━━━━━━━━━━━━━━━━━━━━┓'\t\uf306 Debian GNU/Linux: (set_color cyan; echo $os; set_color normal)
-        echo '     ┃ --= boy_deploy =-- ┃'\t\uf489 Fish Shell: (set_color cyan; echo $fishv; set_color normal)
-        echo '     ┗━━━━━━━━━━━━━━━━━━━━┛'\t\ueab0 Date: (set_color cyan; echo $now; set_color normal)
-        echo '                           '\t\ue38b Uptime: (set_color cyan; echo $up; set_color normal)
-        echo '                           '\t\uf4e3 Since: (set_color cyan; echo $since; set_color normal)
-        echo '                           '\t\uf004 Favs: (set_color cyan) \uf31a \ue61e \ue6a9 \ue62b \ue6ae \ue76e \ue702  (set_color normal)
-        echo \n
-    else
-        # narrow: box on top, info below; lines cut with … only if still too long
-        set -l icons \uf306 \uf489 \ueab0 \ue38b \uf4e3
-        echo \n
-        echo '     ┏━━━━━━━━━━━━━━━━━━━━┓'
-        echo '     ┃ --= boy_deploy =-- ┃'
-        echo '     ┗━━━━━━━━━━━━━━━━━━━━┛'
-        for i in 1 2 3 4 5
-            set -l pre "  $icons[$i] $labels[$i] "
-            set -l room (math max 1, $COLUMNS - 1 - (string length --visible -- $pre))
-            echo $pre(set_color cyan)(string shorten -m $room -- $values[$i])(set_color normal)
+
+    # text width, then layout: logo right of text, logo above text, or no logo
+    set -l tw (string length --visible -- $h1 $p1 "Memory Test :  $memk"K' OK' $cpu)
+    for i in 1 2 3 4 5 6
+        set -a tw (string length --visible -- "$pre[$i]$values[$i]")
+    end
+    set -l tw (math max (string join , $tw))
+    # real size from the terminal: on a resize fish updates COLUMNS before LINES
+    set -l cols $COLUMNS
+    set -l rows $LINES
+    set -l sz (string split ' ' -- (stty size 2>/dev/null))
+    test (count $sz) -eq 2; and set rows $sz[1]; and set cols $sz[2]
+    set -l lrow 0
+    set -l lcol (math $cols - $lw)
+    set -l t0 0
+    set -l H 18
+    if test $cols -lt (math $tw + 3 + $lw)
+        if test $cols -ge (math $lw + 2); and test $rows -ge 38
+            set lcol 2
+            set t0 17
+            set H 35
+        else
+            set logo
         end
-        echo '  '\uf004 Favs: (set_color cyan) \uf31a \ue61e \ue6a9 \ue62b \ue6ae \ue76e \ue702  (set_color normal)
-        echo \n
+        # values cut with … only if a line is still too long
+        for i in 1 2 3 4 5 6
+            set values[$i] (string shorten -m (math max 1, $cols - 1 - (string length --visible -- $pre[$i])) -- $values[$i])
+        end
     end
+
+    # Ctrl+C during the animation: bring back the cursor and the saved terminal modes (handler removes itself)
+    function __zek_g_int --on-signal INT
+        printf '\e[?25h'
+        stty $__zek_g_tty 2>/dev/null
+        functions -e __zek_g_int
+    end
+    set -g __zek_g_tty (stty -g 2>/dev/null)   # exact modes, put back at the end
+    stty -echo 2>/dev/null
+    printf '\e[?25l\n'                  # hide cursor
+    printf '\n%.0s' (seq $H)            # reserve the space (scrolls if needed)
+    printf '\e[%sA\r\e7' $H             # back to its top; save as anchor
+
+    # power on: blinking cursor on a blank screen
+    for k in 1 2
+        __zek_g_at $t0 1 '_'
+        __zek_g_nap 0.18
+        __zek_g_at $t0 1 ' '
+        __zek_g_nap 0.18
+    end
+
+    # logo paints in top to bottom
+    for i in (seq (count $logo))
+        __zek_g_at (math $lrow + $i - 1) $lcol $C$logo[$i]$N
+        __zek_g_nap 0.03
+    end
+
+    __zek_g_at $t0 1 $W$h1$N
+    __zek_g_at (math $t0 + 1) 1 $D$h2$N
+    __zek_g_nap 0.4
+    __zek_g_at (math $t0 + 3) 1 $cpu
+    __zek_g_nap 0.3
+
+    # memory test counts up
+    for k in (seq 1 20)
+        __zek_g_at (math $t0 + 4) 1 'Memory Test :  '$C(math -s0 "$memk * $k / 20 / 1024 * 1024")'K'$N
+        __zek_g_nap 0.03
+    end
+    __zek_g_at (math $t0 + 4) 1 'Memory Test :  '$C$memk'K'$N$B' OK'$N
+    __zek_g_nap 0.35
+
+    __zek_g_at (math $t0 + 6) 1 $W$p1$N
+    __zek_g_at (math $t0 + 7) 1 $D$p2$N
+    __zek_g_nap 0.3
+
+    # detecting: label and dots, a pause, then the value
+    for i in 1 2 3 4 5 6
+        __zek_g_at (math $t0 + 8 + $i) 1 $pre[$i]
+        __zek_g_nap 0.16
+        __zek_g_at (math $t0 + 8 + $i) (math (string length --visible -- $pre[$i]) + 1) $C$values[$i]$N
+        __zek_g_nap 0.08
+    end
+    __zek_g_nap 0.2
+
+    __zek_g_at (math $t0 + 16) 1 'Press '$W'DEL'$N' to enter SETUP'
+    __zek_g_at (math $t0 + 17) 1 $D$id$N
+    __zek_g_nap 0.1
+
+    printf '\e8\e[%sB\r\n' $H            # below the block
+    printf '\e[?25h'                     # show cursor
+    stty $__zek_g_tty 2>/dev/null
+    functions -e __zek_g_int
 end
 
 # On resize, redraw the greeting at the new width, until the first command runs
