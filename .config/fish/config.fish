@@ -124,7 +124,11 @@ function fish_greeting
     __zek_g_at (math $t0 + 3) 1 $cpu
     __zek_g_nap 0.3
 
-    # memory test counts up
+    # memory test counts up; PC-speaker clicks in step, then the boot beep at OK (sound plays in the background)
+    if test $__zek_g_fast = 0; and test -f ~/.config/fish/sounds/bios-post.wav; and command -q paplay
+        paplay ~/.config/fish/sounds/bios-post.wav >/dev/null 2>&1 &
+        disown
+    end
     for k in (seq 1 20)
         __zek_g_at (math $t0 + 4) 1 'Memory Test :  '$C(math -s0 "$memk * $k / 20 / 1024 * 1024")'K'$N
         __zek_g_nap 0.03
